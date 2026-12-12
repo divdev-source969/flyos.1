@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Squircle in place of the circle behind QS tile icons (A11 resource name: ic_qs_circle) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp" android:height="40dp"
+    android:viewportWidth="2.2" android:viewportHeight="2.2">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M1.1,0.1 C1.9,0.1 2.1,0.3 2.1,1.1 C2.1,1.9 1.9,2.1 1.1,2.1 C0.3,2.1 0.1,1.9 0.1,1.1 C0.1,0.3 0.3,0.1 1.1,0.1 Z" />
+</vector>

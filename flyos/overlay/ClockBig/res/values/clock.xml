@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lockscreen default clock. The style re-declares what AOSP 11 widget_big has (res-keyguard styles.xml)
+     with a different font; textSize points at the dimen declared in this same overlay. -->
+<resources>
+    <dimen name="widget_big_font_size">96dp</dimen>
+    <style name="widget_big">
+        <item name="android:textSize">@dimen/widget_big_font_size</item>
+        <item name="android:paddingBottom">0dp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:ellipsize">none</item>
+        <item name="android:shadowColor">#4D000000</item>
+        <item name="android:shadowRadius">3</item>
+    </style>
+</resources>

@@ -1,0 +1,59 @@
+name: "0 - Build everything (1 to 5 in order)"
+
+# Convenience: runs workflows 1-4 in parallel, then 5. Same result as starting them by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      abi:
+        description: "ABI (a64 = armeabi-v7a)"
+        type: choice
+        default: armeabi-v7a
+        options: [armeabi-v7a, arm64-v8a]
+      base_pattern:
+        description: "Base GSI asset glob (must match exactly one asset of the base release)"
+        default: "*arm32_binder64-ab-vanilla*.img.xz"
+
+permissions:
+  contents: write
+
+jobs:
+  # Fails in seconds if the Fennec ABI and the base GSI asset disagree (e.g. arm64 apps on an arm32 base),
+  # instead of after a 15 minute build.
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: ABI must match the base asset
+        env:
+          ABI: ${{ inputs.abi }}
+          PATTERN: ${{ inputs.base_pattern }}
+        run: |
+          case "$PATTERN" in
+            *arm64*)                         want=arm64-v8a ;;
+            *arm32*|*arm-ab*|*arm-aonly*)    want=armeabi-v7a ;;
+            *) echo "::warning::cannot tell the ABI from '$PATTERN'; not checking"; exit 0 ;;
+          esac
+          if [ "$ABI" != "$want" ]; then
+            echo "::error::abi=$ABI but base_pattern '$PATTERN' is a $want image. Change one of them."
+            exit 1
+          fi
+          echo "ABI $ABI matches '$PATTERN'"
+  overlays:
+    needs: preflight
+    uses: ./.github/workflows/1-overlays-and-tweaks.yml
+  apps:
+    needs: preflight
+    uses: ./.github/workflows/2-apps.yml
+    with:
+      abi: ${{ inputs.abi }}
+  bootanimation:
+    needs: preflight
+    uses: ./.github/workflows/3-bootanimation.yml
+  iconpack:
+    needs: preflight
+    uses: ./.github/workflows/4-iconpack.yml
+  image:
+    needs: [overlays, apps, bootanimation, iconpack]
+    uses: ./.github/workflows/5-assemble-image.yml
+    with:
+      base_pattern: ${{ inputs.base_pattern }}

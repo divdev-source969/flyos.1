@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.flyos.overlay.tiles">
+    <overlay android:targetPackage="com.android.systemui" android:priority="20" />
+    <application android:hasCode="false" />
+</manifest>

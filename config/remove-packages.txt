@@ -1,0 +1,25 @@
+# Directory names (not package names) removed from the base GSI, one per line.
+# Looked up in app/ and priv-app/ of /system, /system/product and /system/system_ext.
+# A name that is not present in the base image is simply skipped (see the build report).
+
+# replaced by Fossify / Open Camera / Fennec / HeliBoard
+Gallery2
+Gallery
+Photos
+ExactCalculator
+Calculator
+DeskClock
+DeskClock2
+Camera2
+Snap
+Browser2
+Browser
+LatinIME
+OpenWnn
+PinyinIME
+
+# plain removals
+Music
+Email
+Calendar
+QuickSearchBox

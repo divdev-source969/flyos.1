@@ -1,0 +1,73 @@
+name: "5 - Assemble FlyOS image (final)"
+
+# Run LAST. Takes the stock GSI, applies everything workflows 1-4 produced, and publishes FlyOS-*.img.xz
+# as a GitHub Release (an artifact would blow the 500 MB free storage quota).
+# Free runner: about 10-15 minutes, ~10 GB of disk.
+on:
+  workflow_dispatch:
+    inputs:
+      base_repo:    { description: "Repo with the base GSI release", default: "phhusson/treble_experimentations" }
+      base_tag:     { description: "Release tag of the base GSI (Android 11 = v313)", default: "v313" }
+      base_pattern: { description: "Glob that must match exactly one asset", default: "*arm32_binder64-ab-vanilla*.img.xz" }
+  workflow_call:
+    inputs:
+      base_repo:    { type: string, default: "phhusson/treble_experimentations" }
+      base_tag:     { type: string, default: "v313" }
+      base_pattern: { type: string, default: "*arm32_binder64-ab-vanilla*.img.xz" }
+
+permissions:
+  contents: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BASE_REPO: ${{ inputs.base_repo || 'phhusson/treble_experimentations' }}
+      BASE_TAG: ${{ inputs.base_tag || 'v313' }}
+      BASE_PATTERN: ${{ inputs.base_pattern || '*arm32_binder64-ab-vanilla*.img.xz' }}
+      KEYS: ${{ github.workspace }}/build/keys
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends android-sdk-libsparse-utils attr e2fsprogs xz-utils
+      - name: Scratch space on /mnt
+        run: sudo mkdir -p /mnt/work && sudo chown "$USER" /mnt/work
+      - name: Platform test key
+        run: bash scripts/fetch-platform-key.sh build/keys
+      - name: Download base GSI
+        run: bash scripts/fetch-base.sh /mnt/work/base.img
+      - name: Download parts (workflows 1-4)
+        run: |
+          if ! gh release view parts >/dev/null 2>&1; then
+            echo "::error::No 'parts' release yet. Run workflows 1, 2, 3 and 4 first (or '0 - Build everything')."
+            exit 1
+          fi
+          mkdir -p build/parts
+          gh release download parts -D build/parts --clobber
+          ls -lh build/parts
+      - name: Repack
+        run: bash scripts/modify-image.sh /mnt/work/base.img build/parts /mnt/work/FlyOS.img
+      - name: Compress
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          rm -f /mnt/work/base.img
+          N="FlyOS-a64-$(date +%y%m%d)"
+          mv /mnt/work/FlyOS.img "/mnt/work/$N.img"
+          xz -T0 -6 "/mnt/work/$N.img"
+          ls -lh /mnt/work
+          echo "IMG=/mnt/work/$N.img.xz" >> "$GITHUB_ENV"
+          T="flyos-$RUN_NUMBER"
+          # a re-run keeps run_number; without a suffix 'gh release create' would fail on the existing tag
+          if [ "$RUN_ATTEMPT" -gt 1 ]; then T="$T-r$RUN_ATTEMPT"; fi
+          echo "TAG=$T" >> "$GITHUB_ENV"
+      - name: Release
+        run: |
+          gh release create "$TAG" "$IMG" /mnt/work/flyos-report.txt \
+            --title "FlyOS $TAG" --notes-file /mnt/work/flyos-report.txt

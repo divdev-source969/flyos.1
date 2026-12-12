@@ -1,0 +1,36 @@
+name: "1 - Overlays + Tweaks app"
+
+# Builds the SystemUI/framework overlays and the FlyOS Tweaks app from this repo (javac + aapt2 + d8,
+# no AOSP tree), signs them with the AOSP platform test key and hands them to workflow 5 via the "parts" release.
+# Free runner: about 2 minutes.
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Platform test key (public AOSP key)
+        run: bash scripts/fetch-platform-key.sh build/keys
+      - name: Build overlays
+        run: bash scripts/build-overlays.sh build/parts
+      - name: Build FlyOS Tweaks
+        run: bash scripts/build-tweaks.sh build/parts
+      - name: Publish to the "parts" release
+        run: bash scripts/publish-part.sh build/parts/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parts-overlays-tweaks
+          path: build/parts/*.apk
+          retention-days: 7

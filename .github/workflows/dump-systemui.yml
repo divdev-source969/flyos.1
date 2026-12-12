@@ -1,0 +1,26 @@
+name: Dump SystemUI source (free runner, ~5 min)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "AOSP tag"
+        default: "android-11.0.0_r48"
+        type: string
+
+jobs:
+  dump:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Clone frameworks/base (shallow) and zip SystemUI sources
+        run: |
+          git clone --depth 1 -b "${{ inputs.tag }}" https://android.googlesource.com/platform/frameworks/base base
+          cd base/packages/SystemUI
+          find src res res-keyguard shared plugin -type f \
+            \( -name '*.java' -o -name '*.kt' -o -name '*.xml' -o -name '*.bp' -o -name 'Android.*' \) \
+            | zip -q ../../systemui-src.zip -@
+          ls -lh ../../systemui-src.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: systemui-src
+          path: base/systemui-src.zip

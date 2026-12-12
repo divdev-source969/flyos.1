@@ -1,0 +1,35 @@
+name: "2 - Apps"
+
+# Downloads the replacement apps: Fossify Gallery/Calculator/Clock/File Manager, Open Camera, Fennec, HeliBoard.
+# Free runner: about 2 minutes.
+on:
+  workflow_dispatch:
+    inputs:
+      abi:
+        description: "ABI of the target GSI (a64 = armeabi-v7a, arm64 = arm64-v8a). Picks the Fennec APK."
+        type: choice
+        default: armeabi-v7a
+        options: [armeabi-v7a, arm64-v8a]
+  workflow_call:
+    inputs:
+      abi:
+        type: string
+        default: armeabi-v7a
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      FLY_ABI: ${{ inputs.abi || 'armeabi-v7a' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch apps
+        run: bash scripts/fetch-apps.sh build/parts
+      - name: Publish to the "parts" release
+        run: bash scripts/publish-part.sh build/parts/*.apk

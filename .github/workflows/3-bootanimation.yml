@@ -1,0 +1,30 @@
+name: "3 - Boot animation"
+
+# Renders the feather boot animation from tools/make_bootanimation.py. Free runner: about 1 minute.
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Render
+        run: |
+          pip install --quiet pillow
+          OUT_DIR="$PWD/build/ba" python3 tools/make_bootanimation.py
+          mkdir -p build/parts
+          cp build/ba/bootanimation.zip build/parts/bootanimation.zip
+          ls -l build/parts/bootanimation.zip
+      - name: Publish to the "parts" release
+        run: bash scripts/publish-part.sh build/parts/bootanimation.zip

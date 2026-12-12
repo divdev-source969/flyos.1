@@ -1,0 +1,8 @@
+# overlay dir name = on|off  (default state at first boot). Radio groups: only one of each may be on.
+Tiles=on
+Cols4=on
+Cols2=off
+Panel=on
+ClockBig=off
+ClockHeavy=on
+Anim=on
