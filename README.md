@@ -23,6 +23,12 @@ Flash: `unxz`, `fastboot flash system FlyOS-*.img` (`fastboot reboot fastboot` f
 `fastboot -w`, reboot. If 5 reports that its asset pattern matched 0 or 2+ files it prints all asset names: pass the right
 glob in `base_pattern` (A-only 32-bit: `*arm-aonly-vanilla*.img.xz` - v313 has no arm32_binder64 A-only image; arm64: `*arm64-ab-vanilla*.img.xz` + `abi` = arm64-v8a in 2).
 
+## Changes in v3.1 (first real run)
+- `modify-image.sh`: the base GSI is ext4 with the `shared_blocks` flag, which Linux refuses to mount read-write
+  (`mount` exit 32, "unsupported optional features (4000)"). The script now clears `read-only`, unshares blocks and
+  clears `shared_blocks` before mounting, logs the ext4 features, and prints them plus `dmesg` if the mount still fails.
+  Tested end to end on a synthetic image carrying both flags.
+
 ## Changes in v3 (workflow review)
 - `0` gets a `preflight` job: fails in seconds if `abi` and `base_pattern` disagree (arm64 Fennec on an arm32 base).
 - `3` and `4` use `actions/setup-python` (system `pip install` is blocked on Ubuntu 24.04 runners).

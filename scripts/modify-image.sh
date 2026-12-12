@@ -43,15 +43,37 @@ fi
   echo "ERROR: base image is not ext4 (erofs/other). Android 11 GSIs are ext4; pick another asset." >&2; exit 1; }
 
 fsck_ok() { local rc=0; e2fsck -fy "$1" >/dev/null 2>&1 || rc=$?; [ "$rc" -le 1 ]; }
+fs_feats() { dumpe2fs -h "$IMG" 2>/dev/null | sed -n 's/^Filesystem features: *//p'; }
 fsck_ok "$IMG" || { echo "ERROR: e2fsck failed on base image" >&2; exit 1; }
-tune2fs -O ^read-only "$IMG" >/dev/null 2>&1 || true
+log "base ext4 features: $(fs_feats)"
+
+# Android system images are usually flagged read-only (feature 'read-only') and block-deduplicated
+# (feature 'shared_blocks'). Linux refuses a read-write mount of the latter ("unsupported optional
+# features (4000)", mount exit code 32), so both flags have to go before we mount.
+case " $(fs_feats) " in *" read-only "*)
+  tune2fs -O ^read-only "$IMG" >/dev/null 2>&1 || warn "could not clear the read-only flag" ;;
+esac
 truncate -s "+${GROW_MB}M" "$IMG"
 resize2fs "$IMG" >/dev/null 2>&1 || warn "resize2fs grow failed; relying on free space in the base image"
+case " $(fs_feats) " in *" shared_blocks "*)
+  log "base has shared_blocks -> unsharing (needs free space; grown by ${GROW_MB} MB)"
+  e2fsck -fy -E unshare_blocks "$IMG" >/dev/null 2>&1 || true
+  # e2fsck leaves the flag set on some versions even though nothing is shared any more
+  case " $(fs_feats) " in *" shared_blocks "*) debugfs -w -R "feature ^shared_blocks" "$IMG" >/dev/null 2>&1 || true ;; esac
+  case " $(fs_feats) " in *" shared_blocks "*)
+    echo "ERROR: could not clear shared_blocks (not enough free space? raise GROW_MB)" >&2; exit 1 ;;
+  esac ;;
+esac
+fsck_ok "$IMG" || { echo "ERROR: e2fsck failed after preparing the image (features: $(fs_feats))" >&2; exit 1; }
 
 # ---------- 2. mount ----------
 mkdir -p "$MNT"
-$SUDO mount -o loop,rw "$IMG" "$MNT"
 cleanup() { $SUDO umount "$MNT" 2>/dev/null || true; }
+if ! $SUDO mount -o loop,rw "$IMG" "$MNT"; then
+  echo "ERROR: rw mount failed. ext4 features: $(fs_feats)" >&2
+  $SUDO dmesg 2>/dev/null | tail -n 5 >&2 || true
+  exit 1
+fi
 trap cleanup EXIT
 
 if   [ -f "$MNT/system/build.prop" ]; then R="$MNT/system"   # system-as-root image
